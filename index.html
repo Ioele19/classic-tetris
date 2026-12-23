@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>经典俄罗斯方块</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 28px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 28px),
+      radial-gradient(120% 90% at 50% 0%, #1c2447 0%, #0b0e1d 55%, #06070f 100%);
+    color: #f4f6ff;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px 8px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    overflow-x: hidden;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .cabinet {
+    width: min(520px, 97vw, calc((100dvh - 96px) / 2 + 150px));
+    background: linear-gradient(180deg, #232b4d, #141a33 60%, #10152a);
+    border: 3px solid #3a4678;
+    border-radius: 18px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.18), inset 0 -3px 0 rgba(0,0,0,.4);
+    padding: 12px 12px 14px;
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px;
+  }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 900; letter-spacing: .14em; font-size: 17px; }
+  .logo .blocks { display: grid; grid-template-columns: repeat(2, 11px); gap: 2px; }
+  .logo .blocks i { width: 11px; height: 11px; border-radius: 2px; box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.35); }
+  .topbtns { display: flex; gap: 6px; }
+  .topbtns button {
+    min-height: 36px; min-width: 52px; padding: 6px 10px;
+    background: #0d1226; color: #cfd8ff; border: 2px solid #3a4678; border-radius: 9px;
+    font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .topbtns button:active { transform: translateY(1px); background: #1a2247; }
+  .stage { display: flex; gap: 10px; align-items: stretch; }
+  .board-box {
+    position: relative; flex: 1 1 auto; min-width: 0;
+    background: #000; border: 3px solid #05060d; outline: 2px solid #3a4678;
+    border-radius: 6px; overflow: hidden;
+    box-shadow: inset 0 0 30px rgba(0,0,0,.9);
+  }
+  canvas#board { display: block; width: 100%; aspect-ratio: 1 / 2; touch-action: none; }
+  .side { flex: 0 0 118px; display: flex; flex-direction: column; gap: 10px; }
+  .panel {
+    background: #0d1226; border: 2px solid #3a4678; border-radius: 10px;
+    padding: 8px 10px; box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .panel .label { font-size: 11px; letter-spacing: .28em; color: #8fa0d8; font-weight: 800; }
+  .panel .value {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 24px; font-weight: 800; line-height: 1.15; color: #fff;
+    text-shadow: 0 0 10px rgba(120,160,255,.45);
+    font-variant-numeric: tabular-nums; word-break: break-all;
+  }
+  .panel.next { text-align: left; }
+  canvas#next { display: block; width: 84px; height: 64px; margin: 2px auto 0; }
+  .panel .value.small { font-size: 20px; }
+  .hint { margin-top: auto; font-size: 11px; line-height: 1.7; color: #7e8cc2; }
+  .hint b { color: #b9c6f5; }
+  .overlay {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; padding: 20px 14px;
+    background: rgba(4,6,16,.82);
+  }
+  .overlay[hidden] { display: none; }
+  .overlay .title {
+    font-size: clamp(30px, 9vw, 44px); font-weight: 900; letter-spacing: .1em; line-height: 1.25;
+    text-shadow: 3px 3px 0 #b03a3a, -2px -2px 0 #2b5fb3, 0 6px 22px rgba(0,0,0,.8);
+  }
+  .overlay .sub { color: #b9c6f5; font-size: 14px; line-height: 1.8; }
+  .overlay .big-score { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 34px; font-weight: 800; }
+  .start-btn {
+    min-height: 58px; padding: 14px 42px; border: 0; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(180deg, #ffd94d, #f5a623);
+    color: #4a2c00; font: inherit; font-size: 21px; font-weight: 900; letter-spacing: .2em;
+    box-shadow: 0 6px 0 #a96e0a, 0 12px 26px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.7);
+  }
+  .start-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #a96e0a, 0 6px 14px rgba(0,0,0,.55); }
+  .controls {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-top: 14px;
+  }
+  .cluster { display: flex; gap: 10px; }
+  .ctl {
+    width: 68px; height: 68px; border-radius: 50%; cursor: pointer;
+    border: 3px solid #05060d; outline: 2px solid #46538c;
+    background: radial-gradient(circle at 35% 30%, #4d5da3, #27315f 65%, #1a2247);
+    color: #fff; font-size: 28px; font-weight: 900; line-height: 1;
+    box-shadow: 0 6px 0 #0a0e22, 0 10px 20px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.35);
+    touch-action: none; padding: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  }
+  .ctl small { font-size: 10px; letter-spacing: .2em; color: #b9c6f5; font-weight: 700; }
+  .ctl.rotate {
+    background: radial-gradient(circle at 35% 30%, #ff8a7a, #d63b2f 65%, #a3241a);
+    outline-color: #8c463f; width: 76px; height: 76px; font-size: 34px;
+  }
+  .ctl.pressed, .ctl:active { transform: translateY(4px); box-shadow: 0 2px 0 #0a0e22, 0 5px 10px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.35); filter: brightness(1.2); }
+  @media (max-width: 430px) {
+    .side { flex-basis: 100px; }
+    .panel .value { font-size: 20px; }
+    canvas#next { width: 72px; height: 56px; }
+    .ctl { width: 60px; height: 60px; font-size: 24px; }
+    .ctl.rotate { width: 68px; height: 68px; font-size: 30px; }
+    .hint { display: none; }
+    .logo { font-size: 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ctl, .start-btn, .topbtns button { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="cabinet" aria-label="经典俄罗斯方块游戏">
+  <div class="topbar">
+    <div class="logo" aria-hidden="true">
+      <span class="blocks"><i style="background:#e33"></i><i style="background:#fc3"></i><i style="background:#3c6"></i><i style="background:#36c"></i></span>
+      <span>俄罗斯方块</span>
+    </div>
+    <div class="topbtns">
+      <button id="btnPause" type="button">暂停</button>
+      <button id="btnSound" type="button">声音开</button>
+      <button id="btnRestart" type="button">重开</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="board-box" id="boardBox">
+      <canvas id="board" width="300" height="600" aria-label="游戏棋盘"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="title" id="ovTitle">俄罗斯<br>方块</div>
+        <div class="big-score" id="ovScore" hidden>0</div>
+        <div class="sub" id="ovSub">把方块拼满一整行即可消除<br>堆到顶，游戏结束</div>
+        <button class="start-btn" id="btnStart" type="button">开始游戏</button>
+        <div class="sub" style="font-size:12px">手机点下方按钮 · 电脑用方向键</div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="panel next">
+        <div class="label">下一个</div>
+        <canvas id="next" width="168" height="128" aria-label="下一个方块"></canvas>
+      </div>
+      <div class="panel">
+        <div class="label">分数</div>
+        <div class="value" id="uiScore">0</div>
+      </div>
+      <div class="panel">
+        <div class="label">最高</div>
+        <div class="value small" id="uiBest">0</div>
+      </div>
+      <div class="panel">
+        <div class="label">行数</div>
+        <div class="value small" id="uiLines">0</div>
+      </div>
+      <div class="panel">
+        <div class="label">等级</div>
+        <div class="value small" id="uiLevel">0</div>
+      </div>
+      <div class="hint">
+        <b>← →</b> 移动<br>
+        <b>↓</b> 加速下落<br>
+        <b>↑ / X</b> 旋转<br>
+        <b>Z</b> 反向旋转<br>
+        <b>P</b> 暂停 · <b>M</b> 静音
+      </div>
+    </aside>
+  </div>
+
+  <div class="controls" aria-label="触摸控制">
+    <div class="cluster">
+      <button class="ctl" id="ctlLeft" type="button" aria-label="向左移动">◀<small>左移</small></button>
+      <button class="ctl" id="ctlRight" type="button" aria-label="向右移动">▶<small>右移</small></button>
+    </div>
+    <div class="cluster">
+      <button class="ctl" id="ctlDown" type="button" aria-label="加速下落">▼<small>下落</small></button>
+      <button class="ctl rotate" id="ctlRotate" type="button" aria-label="旋转方块">⟳<small>旋转</small></button>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var COLS = 10, ROWS = 20;
+  // 经典七种方块与经典配色
+  var PIECES = {
+    I: { color: "#00c8e8", shape: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]] },
+    O: { color: "#ffd21f", shape: [[1,1],[1,1]] },
+    T: { color: "#a64de0", shape: [[0,1,0],[1,1,1],[0,0,0]] },
+    S: { color: "#3ecf4e", shape: [[0,1,1],[1,1,0],[0,0,0]] },
+    Z: { color: "#f03a30", shape: [[1,1,0],[0,1,1],[0,0,0]] },
+    J: { color: "#2f6df0", shape: [[1,0,0],[1,1,1],[0,0,0]] },
+    L: { color: "#ff8c1a", shape: [[0,0,1],[1,1,1],[0,0,0]] }
+  };
+  var KEYS = ["I","O","T","S","Z","J","L"];
+  // 经典消行计分：1/2/3/4 行 × (等级+1)
+  var LINE_SCORE = [0, 40, 100, 300, 1200];
+  // 经典下落速度：每格帧数（60帧/秒），等级越高越快
+  function framesPerCell(level) {
+    var table = [48,43,38,33,28,23,18,13,8,6];
+    if (level < table.length) return table[level];
+    if (level <= 12) return 5;
+    if (level <= 15) return 4;
+    if (level <= 18) return 3;
+    if (level <= 28) return 2;
+    return 1;
+  }
+
+  var boardCanvas = document.getElementById("board");
+  var nextCanvas = document.getElementById("next");
+  var bctx = boardCanvas.getContext("2d");
+  var nctx = nextCanvas.getContext("2d");
+  var overlay = document.getElementById("overlay");
+  var ovTitle = document.getElementById("ovTitle");
+  var ovSub = document.getElementById("ovSub");
+  var ovScore = document.getElementById("ovScore");
+  var btnStart = document.getElementById("btnStart");
+  var btnPause = document.getElementById("btnPause");
+  var btnSound = document.getElementById("btnSound");
+  var btnRestart = document.getElementById("btnRestart");
+  var uiScore = document.getElementById("uiScore");
+  var uiBest = document.getElementById("uiBest");
+  var uiLines = document.getElementById("uiLines");
+  var uiLevel = document.getElementById("uiLevel");
+
+  var grid, cur, nextType, score, lines, level, best = 0;
+  var state = "ready"; // ready | playing | clearing | paused | over
+  var dropAcc = 0, lastTime = 0;
+  var clearRows = [], clearStart = 0;
+  var downHeld = false;
+  var soundOn = true;
+
+  function emptyGrid() {
+    var g = [];
+    for (var r = 0; r < ROWS; r++) { var row = []; for (var c = 0; c < COLS; c++) row.push(null); g.push(row); }
+    return g;
+  }
+  grid = emptyGrid();
+
+  // 经典随机：抽到与上一个相同则重抽一次（不是现代七袋随机）
+  var lastType = null;
+  function randomType() {
+    var t = KEYS[Math.floor(Math.random() * KEYS.length)];
+    if (t === lastType) t = KEYS[Math.floor(Math.random() * KEYS.length)];
+    lastType = t;
+    return t;
+  }
+  function spawn(type) {
+    var shape = PIECES[type].shape.map(function (r) { return r.slice(); });
+    var x = type === "O" ? 4 : 3;
+    var y = type === "I" ? -1 : 0;
+    return { type: type, shape: shape, x: x, y: y };
+  }
+  function collides(shape, px, py) {
+    for (var r = 0; r < shape.length; r++) {
+      for (var c = 0; c < shape[r].length; c++) {
+        if (!shape[r][c]) continue;
+        var gx = px + c, gy = py + r;
+        if (gx < 0 || gx >= COLS || gy >= ROWS) return true;
+        if (gy >= 0 && grid[gy][gx]) return true;
+      }
+    }
+    return false;
+  }
+  function rotateShape(shape, dir) {
+    var n = shape.length, out = [];
+    for (var r = 0; r < n; r++) {
+      var row = [];
+      for (var c = 0; c < n; c++) row.push(dir > 0 ? shape[n - 1 - c][r] : shape[c][n - 1 - r]);
+      out.push(row);
+    }
+    return out;
+  }
+
+  // ---------- 音效与经典旋律（WebAudio 合成，无需网络） ----------
+  var audioCtx = null, musicTimer = null, musicStep = 0, nextNoteTime = 0;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freq, dur, type, vol, when) {
+    if (!audioCtx || !soundOn) return;
+    var t = when || audioCtx.currentTime;
+    var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = type || "square"; osc.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+  function sfx(name) {
+    if (!audioCtx || !soundOn) return;
+    var now = audioCtx.currentTime;
+    if (name === "move") tone(220, 0.05, "square", 0.03);
+    else if (name === "rotate") tone(330, 0.06, "square", 0.04);
+    else if (name === "lock") tone(140, 0.09, "triangle", 0.09);
+    else if (name === "clear") { [523,659,784].forEach(function (f,i){ tone(f,0.12,"square",0.05,now+i*0.07); }); }
+    else if (name === "tetris") { [523,659,784,1047,1319].forEach(function (f,i){ tone(f,0.16,"square",0.06,now+i*0.08); }); }
+    else if (name === "level") { [440,554,659,880].forEach(function (f,i){ tone(f,0.14,"square",0.05,now+i*0.09); }); }
+    else if (name === "over") { [392,370,349,311,262].forEach(function (f,i){ tone(f,0.28,"triangle",0.08,now+i*0.24); }); }
+  }
+  // 《货郎》——经典俄罗斯方块旋律（民间曲调）
+  var N = { A4:440, B4:493.88, C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99, A5:880 };
+  var MELODY = [
+    ["E5",2],["B4",1],["C5",1],["D5",2],["C5",1],["B4",1],
+    ["A4",2],["A4",1],["C5",1],["E5",2],["D5",1],["C5",1],
+    ["B4",3],["C5",1],["D5",2],["E5",2],
+    ["C5",2],["A4",2],["A4",2],[null,2],
+    ["D5",3],["F5",1],["A5",2],["G5",1],["F5",1],
+    ["E5",3],["C5",1],["E5",2],["D5",1],["C5",1],
+    ["B4",2],["B4",1],["C5",1],["D5",2],["E5",2],
+    ["C5",2],["A4",2],["A4",2],[null,2]
+  ];
+  var BEAT = 0.19; // 一个八分音符的秒数
+  function startMusic() {
+    if (!audioCtx || musicTimer) return;
+    musicStep = 0;
+    nextNoteTime = audioCtx.currentTime + 0.06;
+    musicTimer = setInterval(function () {
+      if (!soundOn || state !== "playing" && state !== "clearing") { nextNoteTime = audioCtx.currentTime + 0.06; return; }
+      while (nextNoteTime < audioCtx.currentTime + 0.35) {
+        var note = MELODY[musicStep % MELODY.length];
+        if (note[0]) tone(N[note[0]], note[1] * BEAT * 0.92, "square", 0.035, nextNoteTime);
+        nextNoteTime += note[1] * BEAT;
+        musicStep++;
+      }
+    }, 90);
+  }
+
+  // ---------- 绘制 ----------
+  function shade(hex, amt) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = Math.max(0, Math.min(255, (n >> 16) + amt));
+    var g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt));
+    var b = Math.max(0, Math.min(255, (n & 255) + amt));
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+  function drawBlock(ctx, x, y, size, color) {
+    var px = x * size, py = y * size, s = size;
+    ctx.fillStyle = shade(color, -70);
+    ctx.fillRect(px, py, s, s);
+    ctx.fillStyle = shade(color, 70);
+    ctx.beginPath();
+    ctx.moveTo(px, py); ctx.lineTo(px + s, py); ctx.lineTo(px + s * 0.78, py + s * 0.22);
+    ctx.lineTo(px + s * 0.22, py + s * 0.22); ctx.lineTo(px + s * 0.22, py + s * 0.78);
+    ctx.lineTo(px, py + s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = color;
+    ctx.fillRect(px + s * 0.22, py + s * 0.22, s * 0.56, s * 0.56);
+    ctx.fillStyle = shade(color, 45);
+    ctx.fillRect(px + s * 0.22, py + s * 0.22, s * 0.56, s * 0.14);
+    ctx.strokeStyle = "rgba(0,0,0,.85)";
+    ctx.lineWidth = Math.max(1, s * 0.045);
+    ctx.strokeRect(px + ctx.lineWidth / 2, py + ctx.lineWidth / 2, s - ctx.lineWidth, s - ctx.lineWidth);
+  }
+  function fitCanvas(canvas, cols, rows) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var rect = canvas.getBoundingClientRect();
+    var w = Math.max(50, Math.round(rect.width * dpr));
+    var h = Math.round(w * rows / cols);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    return w / cols;
+  }
+  function draw() {
+    var cell = fitCanvas(boardCanvas, COLS, ROWS);
+    var W = boardCanvas.width, H = boardCanvas.height;
+    bctx.fillStyle = "#05060d";
+    bctx.fillRect(0, 0, W, H);
+    bctx.strokeStyle = "rgba(120,140,220,.10)";
+    bctx.lineWidth = 1;
+    bctx.beginPath();
+    for (var c = 1; c < COLS; c++) { bctx.moveTo(c * cell, 0); bctx.lineTo(c * cell, H); }
+    for (var r = 1; r < ROWS; r++) { bctx.moveTo(0, r * cell); bctx.lineTo(W, r * cell); }
+    bctx.stroke();
+
+    var flashing = state === "clearing" && Math.floor((performance.now() - clearStart) / 80) % 2 === 0;
+    for (var y = 0; y < ROWS; y++) {
+      for (var x = 0; x < COLS; x++) {
+        var col = grid[y][x];
+        if (!col) continue;
+        if (flashing && clearRows.indexOf(y) !== -1) {
+          bctx.fillStyle = "#ffffff";
+          bctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
+        } else {
+          drawBlock(bctx, x, y, cell, col);
+        }
+      }
+    }
+    if (cur && (state === "playing" || state === "paused")) {
+      var color = PIECES[cur.type].color;
+      for (var i = 0; i < cur.shape.length; i++)
+        for (var j = 0; j < cur.shape[i].length; j++)
+          if (cur.shape[i][j] && cur.y + i >= 0)
+            drawBlock(bctx, cur.x + j, cur.y + i, cell, color);
+    }
+    drawNext();
+  }
+  function drawNext() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var rect = nextCanvas.getBoundingClientRect();
+    var w = Math.max(40, Math.round(rect.width * dpr));
+    var h = Math.round(rect.height * dpr);
+    if (nextCanvas.width !== w || nextCanvas.height !== h) { nextCanvas.width = w; nextCanvas.height = h; }
+    nctx.clearRect(0, 0, w, h);
+    if (!nextType) return;
+    var shape = PIECES[nextType].shape;
+    var minX = 9, maxX = -1, minY = 9, maxY = -1;
+    shape.forEach(function (row, r) { row.forEach(function (v, c) {
+      if (v) { minX = Math.min(minX, c); maxX = Math.max(maxX, c); minY = Math.min(minY, r); maxY = Math.max(maxY, r); }
+    }); });
+    var pw = maxX - minX + 1, ph = maxY - minY + 1;
+    var cell = Math.min(w / 4.4, h / 2.6);
+    var ox = (w - pw * cell) / 2, oy = (h - ph * cell) / 2;
+    nctx.save();
+    nctx.translate(ox - minX * cell, oy - minY * cell);
+    shape.forEach(function (row, r) { row.forEach(function (v, c) {
+      if (v) drawBlock(nctx, c, r, cell, PIECES[nextType].color);
+    }); });
+    nctx.restore();
+  }
+  function updateUI() {
+    uiScore.textContent = score;
+    uiBest.textContent = Math.max(best, score || 0);
+    uiLines.textContent = lines;
+    uiLevel.textContent = level;
+  }
+
+  // ---------- 游戏流程 ----------
+  function newGame() {
+    grid = emptyGrid();
+    score = 0; lines = 0; level = 0; dropAcc = 0; downHeld = false;
+    lastType = null;
+    cur = spawn(randomType());
+    nextType = randomType();
+    state = "playing";
+    overlay.hidden = true;
+    btnPause.textContent = "暂停";
+    ensureAudio(); startMusic();
+    updateUI(); draw();
+  }
+  function gameOver() {
+    state = "over";
+    best = Math.max(best, score);
+    sfx("over");
+    ovTitle.innerHTML = "游戏结束";
+    ovScore.hidden = false;
+    ovScore.textContent = score + " 分";
+    ovSub.innerHTML = "消除了 " + lines + " 行 · 到达等级 " + level + "<br>最高分 " + best;
+    btnStart.textContent = "再来一局";
+    overlay.hidden = false;
+    updateUI(); draw();
+  }
+  function nextPiece() {
+    cur = spawn(nextType);
+    nextType = randomType();
+    dropAcc = 0;
+    if (collides(cur.shape, cur.x, cur.y)) {
+      // 经典规则：新方块一出现就被堵住，游戏结束
+      var color = PIECES[cur.type].color;
+      cur.shape.forEach(function (row, r) { row.forEach(function (v, c) {
+        var gy = cur.y + r, gx = cur.x + c;
+        if (v && gy >= 0 && gy < ROWS && gx >= 0 && gx < COLS && !grid[gy][gx]) grid[gy][gx] = color;
+      }); });
+      cur = null;
+      gameOver();
+      return;
+    }
+    draw();
+  }
+  function lockPiece() {
+    var color = PIECES[cur.type].color;
+    var aboveTop = false;
+    cur.shape.forEach(function (row, r) { row.forEach(function (v, c) {
+      if (!v) return;
+      var gy = cur.y + r, gx = cur.x + c;
+      if (gy < 0) aboveTop = true;
+      else grid[gy][gx] = color;
+    }); });
+    cur = null;
+    sfx("lock");
+    if (aboveTop) { gameOver(); return; }
+    clearRows = [];
+    for (var y = 0; y < ROWS; y++) {
+      if (grid[y].every(function (v) { return v; })) clearRows.push(y);
+    }
+    if (clearRows.length) {
+      state = "clearing";
+      clearStart = performance.now();
+      sfx(clearRows.length === 4 ? "tetris" : "clear");
+    } else {
+      nextPiece();
+    }
+    draw();
+  }
+  function finishClear() {
+    var n = clearRows.length;
+    clearRows.sort(function (a, b) { return a - b; }).forEach(function (y) {
+      grid.splice(y, 1);
+      var row = []; for (var c = 0; c < COLS; c++) row.push(null);
+      grid.unshift(row);
+    });
+    score += LINE_SCORE[n] * (level + 1);
+    lines += n;
+    var newLevel = Math.floor(lines / 10);
+    if (newLevel > level) { level = newLevel; sfx("level"); }
+    clearRows = [];
+    state = "playing";
+    updateUI();
+    nextPiece();
+  }
+  function stepDown(fromSoft) {
+    if (!cur) return;
+    if (!collides(cur.shape, cur.x, cur.y + 1)) {
+      cur.y++;
+      if (fromSoft) { score += 1; updateUI(); }
+    } else {
+      lockPiece();
+    }
+  }
+  function move(dir) {
+    if (state !== "playing" || !cur) return;
+    if (!collides(cur.shape, cur.x + dir, cur.y)) { cur.x += dir; sfx("move"); draw(); }
+  }
+  function rotate(dir) {
+    if (state !== "playing" || !cur) return;
+    if (cur.type === "O") return;
+    var rotated = rotateShape(cur.shape, dir);
+    // 经典规则：转不过去就不转，没有现代版的踢墙修正
+    if (!collides(rotated, cur.x, cur.y)) { cur.shape = rotated; sfx("rotate"); draw(); }
+  }
+  function setSoft(on) {
+    downHeld = on;
+    if (on && state === "playing") dropAcc = Math.max(dropAcc, softInterval());
+  }
+  function gravityInterval() { return framesPerCell(level) * (1000 / 60); }
+  function softInterval() { return Math.min(50, gravityInterval()); }
+
+  function loop(t) {
+    requestAnimationFrame(loop);
+    if (!lastTime) lastTime = t;
+    var dt = Math.min(t - lastTime, 100);
+    lastTime = t;
+    if (state === "clearing") {
+      draw();
+      if (t - clearStart >= 360) finishClear();
+      return;
+    }
+    if (state !== "playing" || !cur) return;
+    dropAcc += dt;
+    var interval = downHeld ? softInterval() : gravityInterval();
+    while (dropAcc >= interval && state === "playing" && cur) {
+      dropAcc -= interval;
+      stepDown(downHeld);
+      interval = downHeld ? softInterval() : gravityInterval();
+    }
+    draw();
+  }
+  requestAnimationFrame(loop);
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      btnPause.textContent = "继续";
+      ovTitle.innerHTML = "已暂停";
+      ovScore.hidden = true;
+      ovSub.innerHTML = "当前分数 " + score + " · 等级 " + level;
+      btnStart.textContent = "继续游戏";
+      overlay.hidden = false;
+      draw();
+    } else if (state === "paused") {
+      state = "playing";
+      btnPause.textContent = "暂停";
+      overlay.hidden = true;
+      ensureAudio(); startMusic();
+    }
+  }
+
+  btnStart.addEventListener("click", function () {
+    ensureAudio();
+    if (state === "paused") togglePause();
+    else newGame();
+  });
+  btnPause.addEventListener("click", function () { ensureAudio(); togglePause(); });
+  btnRestart.addEventListener("click", function () { ensureAudio(); newGame(); });
+  btnSound.addEventListener("click", function () {
+    soundOn = !soundOn;
+    btnSound.textContent = soundOn ? "声音开" : "声音关";
+    if (soundOn) { ensureAudio(); startMusic(); }
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && state === "playing") togglePause();
+  });
+  window.addEventListener("resize", draw);
+
+  // ---------- 键盘（带经典的长按连发） ----------
+  var repeatTimers = {};
+  function startRepeat(name, fn) {
+    fn();
+    stopRepeat(name);
+    repeatTimers[name] = setTimeout(function () {
+      repeatTimers[name] = setInterval(fn, 55);
+    }, 170);
+  }
+  function stopRepeat(name) {
+    if (repeatTimers[name]) { clearTimeout(repeatTimers[name]); clearInterval(repeatTimers[name]); delete repeatTimers[name]; }
+  }
+  document.addEventListener("keydown", function (e) {
+    var k = e.key;
+    if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," "].indexOf(k) !== -1) e.preventDefault();
+    if (e.repeat) return;
+    ensureAudio();
+    if (state === "ready" || state === "over") {
+      if (k === "Enter" || k === " ") newGame();
+      return;
+    }
+    if (k === "p" || k === "P" || k === "Escape") { togglePause(); return; }
+    if (k === "m" || k === "M") { btnSound.click(); return; }
+    if (state !== "playing") return;
+    if (k === "ArrowLeft" || k === "a" || k === "A") startRepeat("left", function () { move(-1); });
+    else if (k === "ArrowRight" || k === "d" || k === "D") startRepeat("right", function () { move(1); });
+    else if (k === "ArrowDown" || k === "s" || k === "S") setSoft(true);
+    else if (k === "ArrowUp" || k === "x" || k === "X" || k === "w" || k === "W") rotate(1);
+    else if (k === "z" || k === "Z") rotate(-1);
+  });
+  document.addEventListener("keyup", function (e) {
+    var k = e.key;
+    if (k === "ArrowLeft" || k === "a" || k === "A") stopRepeat("left");
+    else if (k === "ArrowRight" || k === "d" || k === "D") stopRepeat("right");
+    else if (k === "ArrowDown" || k === "s" || k === "S") setSoft(false);
+  });
+
+  // ---------- 触摸按钮 ----------
+  function bindButton(id, onPress, onRelease, repeat) {
+    var el = document.getElementById(id);
+    var active = false;
+    function press(e) {
+      e.preventDefault();
+      if (active) return;
+      active = true;
+      el.classList.add("pressed");
+      ensureAudio();
+      if (state === "ready" || state === "over") { newGame(); return; }
+      if (repeat) startRepeat(id, onPress); else onPress();
+    }
+    function release(e) {
+      if (e) e.preventDefault();
+      if (!active) return;
+      active = false;
+      el.classList.remove("pressed");
+      stopRepeat(id);
+      if (onRelease) onRelease();
+    }
+    el.addEventListener("pointerdown", press);
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("pointerleave", release);
+    el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  }
+  bindButton("ctlLeft", function () { move(-1); }, null, true);
+  bindButton("ctlRight", function () { move(1); }, null, true);
+  bindButton("ctlDown", function () { setSoft(true); }, function () { setSoft(false); }, false);
+  bindButton("ctlRotate", function () { rotate(1); }, null, false);
+
+  // ---------- 棋盘手势：滑动移动 / 下滑加速 / 点按旋转 ----------
+  var touch = null;
+  boardCanvas.addEventListener("pointerdown", function (e) {
+    ensureAudio();
+    touch = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+  });
+  boardCanvas.addEventListener("pointermove", function (e) {
+    if (!touch || state !== "playing") return;
+    var cellW = boardCanvas.getBoundingClientRect().width / COLS;
+    var dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+    while (Math.abs(dx) >= cellW * 0.7) {
+      move(dx > 0 ? 1 : -1);
+      touch.x += (dx > 0 ? 1 : -1) * cellW * 0.7;
+      dx = e.clientX - touch.x;
+      touch.moved = true;
+    }
+    if (dy > cellW * 0.9) { setSoft(true); touch.moved = true; }
+  });
+  function endTouch(e) {
+    if (!touch) return;
+    var quick = performance.now() - touch.t < 260;
+    if (quick && !touch.moved && state === "playing") rotate(1);
+    setSoft(false);
+    touch = null;
+  }
+  boardCanvas.addEventListener("pointerup", endTouch);
+  boardCanvas.addEventListener("pointercancel", endTouch);
+
+  score = 0; lines = 0; level = 0; cur = null; nextType = null;
+  updateUI();
+  draw();
+})();
+</script>
+</body>
+</html>
