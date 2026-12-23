@@ -38,6 +38,11 @@
   .logo { display: flex; align-items: center; gap: 8px; font-weight: 900; letter-spacing: .14em; font-size: 17px; }
   .logo .blocks { display: grid; grid-template-columns: repeat(2, 11px); gap: 2px; }
   .logo .blocks i { width: 11px; height: 11px; border-radius: 2px; box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.35); }
+  .version {
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #ffd94d;
+    border: 1.5px solid #8a6d1f; border-radius: 999px; padding: 2px 7px;
+    background: rgba(255,217,77,.1); white-space: nowrap;
+  }
   .topbtns { display: flex; gap: 6px; }
   .topbtns button {
     min-height: 36px; min-width: 52px; padding: 6px 10px;
@@ -117,7 +122,9 @@
     .ctl { width: 60px; height: 60px; font-size: 24px; }
     .ctl.rotate { width: 68px; height: 68px; font-size: 30px; }
     .hint { display: none; }
-    .logo { font-size: 15px; }
+    .logo { font-size: 15px; gap: 6px; }
+    .version { font-size: 10px; padding: 2px 5px; }
+    .topbtns button { min-width: 46px; padding: 6px 7px; font-size: 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ctl, .start-btn, .topbtns button { transition: none; }
@@ -130,6 +137,7 @@
     <div class="logo" aria-hidden="true">
       <span class="blocks"><i style="background:#e33"></i><i style="background:#fc3"></i><i style="background:#3c6"></i><i style="background:#36c"></i></span>
       <span>俄罗斯方块</span>
+      <span class="version">版本 2.0</span>
     </div>
     <div class="topbtns">
       <button id="btnPause" type="button">暂停</button>
@@ -210,15 +218,15 @@
   var KEYS = ["I","O","T","S","Z","J","L"];
   // 经典消行计分：1/2/3/4 行 × (等级+1)
   var LINE_SCORE = [0, 40, 100, 300, 1200];
-  // 经典下落速度：每格帧数（60帧/秒），等级越高越快
+  // 下落速度：每格帧数（60帧/秒），等级越高越快（2.0 整体放慢约两成）
   function framesPerCell(level) {
-    var table = [48,43,38,33,28,23,18,13,8,6];
+    var table = [60,54,48,42,36,30,24,18,12,9];
     if (level < table.length) return table[level];
-    if (level <= 12) return 5;
-    if (level <= 15) return 4;
-    if (level <= 18) return 3;
-    if (level <= 28) return 2;
-    return 1;
+    if (level <= 12) return 7;
+    if (level <= 15) return 6;
+    if (level <= 18) return 5;
+    if (level <= 28) return 3;
+    return 2;
   }
 
   var boardCanvas = document.getElementById("board");
@@ -550,7 +558,7 @@
     if (on && state === "playing") dropAcc = Math.max(dropAcc, softInterval());
   }
   function gravityInterval() { return framesPerCell(level) * (1000 / 60); }
-  function softInterval() { return Math.min(50, gravityInterval()); }
+  function softInterval() { return Math.min(100, gravityInterval()); }
 
   function loop(t) {
     requestAnimationFrame(loop);
