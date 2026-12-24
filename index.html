@@ -126,6 +126,57 @@
     .version { font-size: 10px; padding: 2px 5px; }
     .topbtns button { min-width: 46px; padding: 6px 7px; font-size: 12px; }
   }
+  .foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-top: 12px; font-size: 12px; color: #8fa0d8; font-weight: 700;
+  }
+  .foot button, .save-row button, .board-card button {
+    min-height: 38px; padding: 7px 16px; cursor: pointer;
+    background: #0d1226; color: #ffd94d; border: 2px solid #8a6d1f; border-radius: 9px;
+    font: inherit; font-size: 14px; font-weight: 800;
+  }
+  .foot button:active, .save-row button:active, .board-card button:active { transform: translateY(1px); }
+  .save-box { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+  .save-box[hidden] { display: none; }
+  .save-row { display: flex; gap: 8px; width: min(300px, 92%); }
+  .save-row input {
+    flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 8px 12px;
+    background: #0d1226; color: #fff; border: 2px solid #3a4678; border-radius: 9px;
+    font: inherit; font-size: 16px; text-align: center; outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .save-row input:focus { border-color: #ffd94d; }
+  .save-row button { flex: 0 0 auto; }
+  .save-row button:disabled { opacity: .45; cursor: default; }
+  .save-msg { font-size: 13px; color: #ffd94d; font-weight: 700; min-height: 18px; }
+  .board-modal {
+    position: fixed; inset: 0; z-index: 50; display: flex;
+    align-items: center; justify-content: center; padding: 16px;
+    background: rgba(3,4,10,.78);
+  }
+  .board-modal[hidden] { display: none; }
+  .board-card {
+    width: min(420px, 96vw); max-height: 88dvh; display: flex; flex-direction: column;
+    background: linear-gradient(180deg, #232b4d, #141a33);
+    border: 3px solid #3a4678; border-radius: 16px; padding: 16px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.7);
+  }
+  .board-card h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: .14em; text-align: center; }
+  .board-card .board-sub { text-align: center; font-size: 12px; color: #8fa0d8; margin-bottom: 10px; font-weight: 700; }
+  .board-list { overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  .board-list li {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-bottom: 1px solid rgba(120,140,220,.16); font-size: 15px;
+  }
+  .board-list .rank { flex: 0 0 34px; font-weight: 900; color: #8fa0d8; font-variant-numeric: tabular-nums; }
+  .board-list li:nth-child(1) .rank { color: #ffd94d; }
+  .board-list li:nth-child(2) .rank { color: #e8ecff; }
+  .board-list li:nth-child(3) .rank { color: #ffab6b; }
+  .board-list .pname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .board-list .pscore { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .board-list li.me { background: rgba(255,217,77,.14); border-radius: 8px; }
+  .board-empty { text-align: center; color: #8fa0d8; padding: 22px 0; font-size: 14px; }
+  .board-card .board-close { margin-top: 12px; align-self: center; min-width: 140px; }
   @media (prefers-reduced-motion: reduce) {
     .ctl, .start-btn, .topbtns button { transition: none; }
   }
@@ -137,7 +188,7 @@
     <div class="logo" aria-hidden="true">
       <span class="blocks"><i style="background:#e33"></i><i style="background:#fc3"></i><i style="background:#3c6"></i><i style="background:#36c"></i></span>
       <span>俄罗斯方块</span>
-      <span class="version">版本 2.0</span>
+      <span class="version">版本 2.2</span>
     </div>
     <div class="topbtns">
       <button id="btnPause" type="button">暂停</button>
@@ -153,6 +204,13 @@
         <div class="title" id="ovTitle">俄罗斯<br>方块</div>
         <div class="big-score" id="ovScore" hidden>0</div>
         <div class="sub" id="ovSub">把方块拼满一整行即可消除<br>堆到顶，游戏结束</div>
+        <div class="save-box" id="saveBox" hidden>
+          <div class="save-row">
+            <input id="playerName" type="text" maxlength="12" placeholder="输入你的用户名" autocomplete="off" />
+            <button id="btnSaveScore" type="button">保存分数</button>
+          </div>
+          <div class="save-msg" id="saveMsg"></div>
+        </div>
         <button class="start-btn" id="btnStart" type="button">开始游戏</button>
         <div class="sub" style="font-size:12px">手机点下方按钮 · 电脑用方向键</div>
       </div>
@@ -199,7 +257,20 @@
       <button class="ctl rotate" id="ctlRotate" type="button" aria-label="旋转方块">⟳<small>旋转</small></button>
     </div>
   </div>
+  <div class="foot">
+    <span id="visitCount">打开次数统计中…</span>
+    <button id="btnBoard" type="button">排行榜</button>
+  </div>
 </main>
+
+<div class="board-modal" id="boardModal" hidden>
+  <div class="board-card" role="dialog" aria-label="排行榜">
+    <h2>排行榜</h2>
+    <div class="board-sub" id="boardSub">加载中…</div>
+    <ol class="board-list" id="boardList"></ol>
+    <button class="board-close" id="btnBoardClose" type="button">关闭</button>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -245,6 +316,14 @@
   var uiBest = document.getElementById("uiBest");
   var uiLines = document.getElementById("uiLines");
   var uiLevel = document.getElementById("uiLevel");
+  var saveBox = document.getElementById("saveBox");
+  var playerName = document.getElementById("playerName");
+  var btnSaveScore = document.getElementById("btnSaveScore");
+  var saveMsg = document.getElementById("saveMsg");
+  var visitCount = document.getElementById("visitCount");
+  var boardModal = document.getElementById("boardModal");
+  var boardList = document.getElementById("boardList");
+  var boardSub = document.getElementById("boardSub");
 
   var grid, cur, nextType, score, lines, level, best = 0;
   var state = "ready"; // ready | playing | clearing | paused | over
@@ -450,6 +529,147 @@
     uiLevel.textContent = level;
   }
 
+  // ---------- 打开计数与排行榜（联网，失败不影响游戏） ----------
+  var BOARD_URL = "https://api.npoint.io/0cd90caa1ae90d24e8db";
+  var COUNT_BASE = "https://abacus.jasoncameron.dev";
+  var COUNT_NS = "ioele19-classic-tetris";
+  var lastSavedId = null, scoreSaved = false, saving = false;
+
+  function fetchTimeout(url, opts, ms) {
+    opts = opts || {};
+    if (window.AbortController) {
+      var ctl = new AbortController();
+      opts.signal = ctl.signal;
+      setTimeout(function () { ctl.abort(); }, ms || 9000);
+    }
+    return fetch(url, opts);
+  }
+  function countHit(key) {
+    return fetchTimeout(COUNT_BASE + "/hit/" + COUNT_NS + "/" + key, { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return typeof d.value === "number" ? d.value : null; })
+      .catch(function () { return null; });
+  }
+  function countGet(key) {
+    return fetchTimeout(COUNT_BASE + "/get/" + COUNT_NS + "/" + key, { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return typeof d.value === "number" ? d.value : null; })
+      .catch(function () { return null; });
+  }
+  (function trackVisit() {
+    var firstTime = false;
+    try {
+      firstTime = !localStorage.getItem("tetrisVisited");
+      if (firstTime) localStorage.setItem("tetrisVisited", "1");
+    } catch (e) {}
+    var jobs = [countHit("visits"), firstTime ? countHit("players") : countGet("players")];
+    Promise.all(jobs).then(function (vals) {
+      var visits = vals[0], players = vals[1];
+      if (visits === null && players === null) { visitCount.textContent = ""; return; }
+      var parts = [];
+      if (visits !== null) parts.push("已打开 " + visits + " 次");
+      if (players !== null) parts.push("约 " + players + " 人玩过");
+      visitCount.textContent = parts.join(" · ");
+    });
+  })();
+
+  function cleanScores(data) {
+    var arr = data && Array.isArray(data.scores) ? data.scores : [];
+    return arr.filter(function (e) {
+      return e && typeof e.name === "string" && e.name &&
+        typeof e.score === "number" && isFinite(e.score) && e.score >= 0 && e.score <= 9999999;
+    }).map(function (e) {
+      return { id: String(e.id || ""), name: e.name.slice(0, 12), score: Math.floor(e.score), ts: +e.ts || 0 };
+    }).sort(function (a, b) { return b.score - a.score || a.ts - b.ts; });
+  }
+  function fetchBoard() {
+    return fetchTimeout(BOARD_URL + "?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(cleanScores);
+  }
+  function renderBoard(list) {
+    boardList.innerHTML = "";
+    if (!list.length) {
+      var empty = document.createElement("li");
+      empty.className = "board-empty";
+      empty.textContent = "还没有人上榜，打完一局保存分数，你就是第一名";
+      boardList.appendChild(empty);
+    }
+    list.slice(0, 50).forEach(function (e, i) {
+      var li = document.createElement("li");
+      if (lastSavedId && e.id === lastSavedId) li.className = "me";
+      var rank = document.createElement("span"); rank.className = "rank"; rank.textContent = i + 1;
+      var name = document.createElement("span"); name.className = "pname"; name.textContent = e.name;
+      var sc = document.createElement("span"); sc.className = "pscore"; sc.textContent = e.score + " 分";
+      li.appendChild(rank); li.appendChild(name); li.appendChild(sc);
+      boardList.appendChild(li);
+    });
+    boardSub.textContent = list.length ? "共 " + list.length + " 条成绩 · 显示前 " + Math.min(50, list.length) + " 名" : "";
+  }
+  function openBoard() {
+    boardModal.hidden = false;
+    boardSub.textContent = "加载中…";
+    boardList.innerHTML = "";
+    fetchBoard().then(renderBoard).catch(function () {
+      boardSub.textContent = "排行榜加载失败，检查网络后再试";
+    });
+  }
+  document.getElementById("btnBoard").addEventListener("click", openBoard);
+  document.getElementById("btnBoardClose").addEventListener("click", function () { boardModal.hidden = true; });
+  boardModal.addEventListener("click", function (e) { if (e.target === boardModal) boardModal.hidden = true; });
+
+  function saveScore() {
+    if (saving || scoreSaved || state !== "over") return;
+    var name = playerName.value.replace(/[<>&"'\\]/g, "").trim().slice(0, 12);
+    if (!name) { saveMsg.textContent = "先输入用户名"; playerName.focus(); return; }
+    try { localStorage.setItem("tetrisName", name); } catch (e) {}
+    saving = true;
+    btnSaveScore.disabled = true;
+    saveMsg.textContent = "保存中…";
+    var entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      name: name, score: score, lines: lines, level: level, ts: Date.now()
+    };
+    function attempt(triesLeft) {
+      return fetchBoard().then(function (list) {
+        if (!list.some(function (e) { return e.id === entry.id; })) list.push(entry);
+        list = cleanScores({ scores: list }).slice(0, 100);
+        return fetchTimeout(BOARD_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scores: list })
+        }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.json();
+        }).then(function (data) {
+          var saved = cleanScores(data);
+          var idx = -1;
+          saved.forEach(function (e, i) { if (e.id === entry.id) idx = i; });
+          if (idx === -1 && triesLeft > 0) return attempt(triesLeft - 1);
+          return { list: saved, rank: idx };
+        });
+      });
+    }
+    attempt(1).then(function (res) {
+      saving = false;
+      scoreSaved = true;
+      lastSavedId = entry.id;
+      saveMsg.textContent = res.rank >= 0
+        ? "已保存！你排第 " + (res.rank + 1) + " 名（共 " + res.list.length + " 条）"
+        : "已保存，但没进前 100 名，再接再厉";
+      btnSaveScore.textContent = "已保存";
+    }).catch(function () {
+      saving = false;
+      btnSaveScore.disabled = false;
+      saveMsg.textContent = "保存失败，检查网络后点保存重试";
+    });
+  }
+  btnSaveScore.addEventListener("click", saveScore);
+  playerName.addEventListener("keydown", function (e) {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); saveScore(); }
+  });
+
   // ---------- 游戏流程 ----------
   function newGame() {
     grid = emptyGrid();
@@ -458,6 +678,9 @@
     cur = spawn(randomType());
     nextType = randomType();
     state = "playing";
+    scoreSaved = false; saving = false;
+    saveBox.hidden = true;
+    boardModal.hidden = true;
     overlay.hidden = true;
     btnPause.textContent = "暂停";
     ensureAudio(); startMusic();
@@ -472,6 +695,12 @@
     ovScore.textContent = score + " 分";
     ovSub.innerHTML = "消除了 " + lines + " 行 · 到达等级 " + level + "<br>最高分 " + best;
     btnStart.textContent = "再来一局";
+    scoreSaved = false;
+    btnSaveScore.disabled = false;
+    btnSaveScore.textContent = "保存分数";
+    saveMsg.textContent = "";
+    try { playerName.value = localStorage.getItem("tetrisName") || ""; } catch (e) {}
+    saveBox.hidden = false;
     overlay.hidden = false;
     updateUI(); draw();
   }
@@ -558,7 +787,7 @@
     if (on && state === "playing") dropAcc = Math.max(dropAcc, softInterval());
   }
   function gravityInterval() { return framesPerCell(level) * (1000 / 60); }
-  function softInterval() { return Math.min(100, gravityInterval()); }
+  function softInterval() { return Math.min(170, gravityInterval()); }
 
   function loop(t) {
     requestAnimationFrame(loop);
@@ -588,6 +817,7 @@
       btnPause.textContent = "继续";
       ovTitle.innerHTML = "已暂停";
       ovScore.hidden = true;
+      saveBox.hidden = true;
       ovSub.innerHTML = "当前分数 " + score + " · 等级 " + level;
       btnStart.textContent = "继续游戏";
       overlay.hidden = false;
@@ -630,6 +860,11 @@
     if (repeatTimers[name]) { clearTimeout(repeatTimers[name]); clearInterval(repeatTimers[name]); delete repeatTimers[name]; }
   }
   document.addEventListener("keydown", function (e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (!boardModal.hidden) {
+      if (e.key === "Escape") boardModal.hidden = true;
+      return;
+    }
     var k = e.key;
     if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," "].indexOf(k) !== -1) e.preventDefault();
     if (e.repeat) return;
