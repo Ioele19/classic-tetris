@@ -188,7 +188,7 @@
     <div class="logo" aria-hidden="true">
       <span class="blocks"><i style="background:#e33"></i><i style="background:#fc3"></i><i style="background:#3c6"></i><i style="background:#36c"></i></span>
       <span>俄罗斯方块</span>
-      <span class="version">版本 2.2</span>
+      <span class="version">版本 2.3</span>
     </div>
     <div class="topbtns">
       <button id="btnPause" type="button">暂停</button>
@@ -589,12 +589,6 @@
   }
   function renderBoard(list) {
     boardList.innerHTML = "";
-    if (!list.length) {
-      var empty = document.createElement("li");
-      empty.className = "board-empty";
-      empty.textContent = "还没有人上榜，打完一局保存分数，你就是第一名";
-      boardList.appendChild(empty);
-    }
     list.slice(0, 50).forEach(function (e, i) {
       var li = document.createElement("li");
       if (lastSavedId && e.id === lastSavedId) li.className = "me";
@@ -604,7 +598,14 @@
       li.appendChild(rank); li.appendChild(name); li.appendChild(sc);
       boardList.appendChild(li);
     });
-    boardSub.textContent = list.length ? "共 " + list.length + " 条成绩 · 显示前 " + Math.min(50, list.length) + " 名" : "";
+    // 固定垫底一条：无分数，分数栏显示汉字
+    var tail = document.createElement("li");
+    var tailRank = document.createElement("span"); tailRank.className = "rank"; tailRank.textContent = Math.min(50, list.length) + 1;
+    var tailName = document.createElement("span"); tailName.className = "pname"; tailName.textContent = "维纳斯战神";
+    var tailScore = document.createElement("span"); tailScore.className = "pscore"; tailScore.textContent = "维纳斯垃圾";
+    tail.appendChild(tailRank); tail.appendChild(tailName); tail.appendChild(tailScore);
+    boardList.appendChild(tail);
+    boardSub.textContent = "共 " + (list.length + 1) + " 条成绩 · 显示前 " + (Math.min(50, list.length) + 1) + " 名";
   }
   function openBoard() {
     boardModal.hidden = false;
